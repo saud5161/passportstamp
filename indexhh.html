@@ -625,6 +625,60 @@
             .fab-container { left: 50%; transform: translateX(-50%); max-width: 640px; border-radius: 22px 22px 0 0; border: 1px solid var(--line); }
         }
         @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+        .mode-toggle-container {
+        display: flex;
+        justify-content: center;
+        margin-bottom: 25px;
+        padding: 0 10px;
+        width: 100%;
+        max-width: 900px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+    .mode-toggle {
+        display: flex;
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 5px;
+        width: 100%;
+        max-width: 400px;
+        box-shadow: var(--shadow-sm);
+    }
+    .mode-toggle .toggle-btn {
+        flex: 1;
+        padding: 12px 15px;
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        border-radius: 999px;
+        font-weight: 800;
+        font-size: 0.95rem;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+    .mode-toggle .toggle-btn.active {
+        background: var(--primary);
+        color: white;
+        box-shadow: 0 4px 12px rgba(25, 135, 84, 0.3);
+    }
+    .arrival-placeholder {
+        grid-column: 1 / -1;
+        text-align: center;
+        color: var(--muted);
+        padding: 20px;
+        font-size: 0.85rem;
+        font-weight: bold;
+        background: var(--surface);
+        border: 1px dashed var(--line);
+        border-radius: 18px;
+        margin-top: 5px;
+        display: none; /* مخفي افتراضياً */
+    }
 
     </style>
 </head>
@@ -644,6 +698,16 @@
         <input type="search" id="menuSearch" placeholder="ابحث عن نموذج..." autocomplete="off">
         <button type="button" class="search-clear" id="searchClear" hidden><i class="fas fa-times"></i></button>
     </div>
+    <div class="mode-toggle-container">
+    <div class="mode-toggle">
+        <button id="btn-departure" class="toggle-btn active" onclick="setFlightMode('departure')">
+            <i class="fas fa-plane-departure"></i> مغادرة
+        </button>
+        <button id="btn-arrival" class="toggle-btn" onclick="setFlightMode('arrival')">
+            <i class="fas fa-plane-arrival"></i> قدوم
+        </button>
+    </div>
+</div>
 </header>
 
 <div class="container">
@@ -1342,7 +1406,7 @@
     <button class="btn btn-send" onclick="sendWhatsApp()"><i class="fab fa-whatsapp"></i> إرسال عبر واتساب</button>
 </div>
 <button type="button" class="to-top" id="toTop" aria-label="أعلى الصفحة"><i class="fas fa-arrow-up"></i></button>
-
+<script src="indixar.js"></script>
 <script>
     let currentForm = null;
     let l6DocType = 'passport';
@@ -3319,14 +3383,6 @@ const messageText = txt.join('\n');
             var c = sourceCards.filter(function (x) { return cardKey(x) === k; })[0];
             if (c) picked.push(c);
         });
-        if (picked.length < 4) {
-            Object.keys(uses).sort(function (a, b) { return uses[b] - uses[a]; }).forEach(function (k) {
-                if (picked.length >= 6) return;
-                if (favs.indexOf(k) > -1) return;
-                var c = sourceCards.filter(function (x) { return cardKey(x) === k; })[0];
-                if (c) picked.push(c);
-            });
-        }
         var wrap = document.createElement('section');
         wrap.id = 'quickSection';
         wrap.className = 'section-block';
@@ -3340,7 +3396,13 @@ const messageText = txt.join('\n');
             var clone = card.cloneNode(true);
             clone.removeAttribute('data-ready');
             var star = clone.querySelector('.fav-btn');
-            if (star) star.remove();
+            if (star) {
+                star.setAttribute('aria-label', 'إزالة من الوصول السريع');
+                star.addEventListener('click', function (ev) {
+                    ev.stopPropagation();
+                    toggleFav(cardKey(card));
+                });
+            }
             var onclick = card.getAttribute('onclick');
             clone.removeAttribute('onclick');
             clone.addEventListener('click', function () {
