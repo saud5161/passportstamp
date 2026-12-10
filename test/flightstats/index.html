@@ -197,6 +197,7 @@
       <span id="resultCount">0 نتيجة</span>
       <span>💡 اضغط "نسخ الجدول" ثم الصق (Ctrl+V) مباشرة في إكسل أو وورد</span>
       <button class="btn-link" id="resetPaxBtn">إعادة تعيين عدد الركاب المُدخل</button>
+      <button class="btn-link" id="resetSentMsgBtn">إعادة تعيين أيقونات الرسائل</button>
       <span id="lastUpdated">آخر تحديث: --</span>
     </div>
   </section>
@@ -229,7 +230,45 @@
     <div class="density-mode-note">اكتب العدد ثم اضغط "التالي" أو Enter بلوحة المفاتيح للانتقال للرحلة التالية مباشرة.</div>
     <div class="quickpax-list" id="quickPaxList"></div>
   </div>
+<!-- نافذة إشعار المغادرة (الرسالة) -->
+  <div class="msg-modal" id="msgModal" hidden>
+    <div class="density-modal-header">
+      <h3>✉️ إشعار مغادرة</h3>
+      <button class="btn-link" id="closeMsgBtn" type="button">إغلاق ✕</button>
+    </div>
 
+    <div class="msg-flight-summary" id="msgFlightSummary"></div>
+
+    <div class="msg-form-grid">
+      <div class="msg-field msg-field-full">
+        <label for="msgTerminalInput">الصالة (اختر 2 أو 5 أو عدّلها يدوياً)</label>
+        <div class="msg-terminal-row">
+          <button type="button" class="msg-term-btn" data-term="2">الصالة ٢</button>
+          <button type="button" class="msg-term-btn" data-term="5">الصالة ٥</button>
+          <input type="text" id="msgTerminalInput" placeholder="أدخل رقم الصالة">
+        </div>
+      </div>
+
+      <div class="msg-field">
+        <label for="msgPaxInput">عدد الركاب</label>
+        <input type="number" id="msgPaxInput" min="0" step="1" placeholder="مثال: 167">
+      </div>
+
+      <div class="msg-field">
+        <label for="msgCrewInput">عدد الملاحين</label>
+        <input type="number" id="msgCrewInput" min="0" step="1" placeholder="مثال: 9">
+      </div>
+    </div>
+
+    <div class="msg-preview-wrap">
+      <label>معاينة الرسالة</label>
+      <pre class="msg-preview" id="msgPreview"></pre>
+    </div>
+
+    <div class="msg-actions">
+      <button type="button" class="btn btn-primary" id="copyMsgBtn">📋 نسخ الرسالة</button>
+    </div>
+  </div>
 </div>
 
 <script src="assets/js/config.js"></script>

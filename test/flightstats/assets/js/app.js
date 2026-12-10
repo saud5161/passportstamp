@@ -64,6 +64,7 @@ const COLUMNS = [
   { key: "scheduled", label: "الوقت المجدول" },
   { key: "status", label: "الحالة" },
   { key: "pax", label: "عدد الركاب" },
+  { key: "msg", label: "رسالة" },
 ];
 
 const COLUMNS_STORAGE_KEY = "ruhFlights.columns";
@@ -85,7 +86,34 @@ function saveColumnVisibility(vis) {
 const PAX_STORAGE_KEY = "ruhFlights.paxCounts";
 const PAX_EXPECTED = 200; // العدد المتوقع المرجعي لكل رحلة (لتلوين شريط المقارنة)
 const PAX_BAR_MAX = 300; // القيمة التي يمثّلها العرض الكامل للشريط (150% من المتوقع)
+const CREW_STORAGE_KEY = "ruhFlights.crewCounts";
 
+function loadCrewCounts() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CREW_STORAGE_KEY) || "{}");
+    return saved && typeof saved === "object" ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveCrewCounts(counts) {
+  try { localStorage.setItem(CREW_STORAGE_KEY, JSON.stringify(counts)); } catch {}
+}
+const SENT_MSG_STORAGE_KEY = "ruhFlights.sentMsgs";
+
+function loadSentMsgs() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SENT_MSG_STORAGE_KEY) || "{}");
+    return saved && typeof saved === "object" ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveSentMsgs(sent) {
+  try { localStorage.setItem(SENT_MSG_STORAGE_KEY, JSON.stringify(sent)); } catch {}
+}
 function loadPaxCounts() {
   try {
     const saved = JSON.parse(localStorage.getItem(PAX_STORAGE_KEY) || "{}");
@@ -136,6 +164,8 @@ let state = {
   dataSource: "mock",
   columns: loadColumnVisibility(),
   paxCounts: loadPaxCounts(),
+  crewCounts: loadCrewCounts(),
+  sentMsgs: loadSentMsgs(),
   filters: {
     type: loadSavedTypeFilter(),
     terminal: loadSavedTerminalFilter(),
@@ -947,8 +977,7 @@ function applyPaxInputChange(target) {
 }
 
 // في نسخة الجوال، هذه الأعمدة فقط تظهر افتراضياً في البطاقة، والباقي يظهر عند النقر على البطاقة
-const MOBILE_PRIMARY_COLS = ["flightNo", "city", "gate", "scheduled", "status"];
-
+const MOBILE_PRIMARY_COLS = ["flightNo", "city", "gate", "scheduled", "status", "msg"];
 function buildCellContent(col, f) {
   switch (col.key) {
     case "type":
@@ -965,6 +994,12 @@ function buildCellContent(col, f) {
       return { html: `<span class="cell-value">${escapeHtml(f.gate)}</span>` };
     case "scheduled":
       return { html: `<span class="cell-value">${f.scheduled ? fmtTime(f.scheduled) : "—"}</span>`, extraClass: "time-cell" };
+      case "msg": {
+      const isSent = Boolean(state.sentMsgs[f.id]);
+      return {
+        html: `<button type="button" class="msg-icon-btn${isSent ? " sent" : ""}" data-flight-id="${escapeHtml(f.id)}" title="${isSent ? "تم إرسال الرسالة" : "إنشاء رسالة إشعار مغادرة"}" aria-label="رسالة">${isSent ? "✅" : "✉️"}</button>`,
+      };
+    }
     case "status": {
       const st = STATUS_MAP[f.status] || STATUS_MAP.scheduled;
       return { html: `<span class="status-text ${st.cls}">${st.label}</span>` };
@@ -986,7 +1021,9 @@ function buildCellContent(col, f) {
       return { html: "" };
   }
 }
-
+function getExportColumns() {
+  return getVisibleColumns().filter((c) => c.key !== "msg");
+}
 function buildCellHtml(col, f) {
   const { html, extraClass = "" } = buildCellContent(col, f);
   const mobileClass = MOBILE_PRIMARY_COLS.includes(col.key) ? "" : " col-secondary";
@@ -1104,6 +1141,60 @@ function initUI() {
   document.getElementById("airportName").textContent = CFG.AIRPORT_NAME_AR || "مطار الملك خالد الدولي";
   document.getElementById("dateFilter").value = state.filters.date;
   document.getElementById("terminalFilter").value = state.filters.terminal;
+// فتح نافذة الرسالة وتغيير حالة الأيقونة إلى "تم الإرسال" عند النقر عليها
+  document.getElementById("flightsBody").addEventListener("click", (e) => {
+    const btn = e.target.closest(".msg-icon-btn");
+    if (!btn) return;
+    e.stopPropagation();
+    const flight = state.flights.find((f) => f.id === btn.dataset.flightId);
+    if (flight) {
+      state.sentMsgs[flight.id] = true;
+      saveSentMsgs(state.sentMsgs);
+      btn.classList.add("sent");
+      btn.textContent = "✅";
+      btn.title = "تم إرسال الرسالة";
+      openMsgModal(flight);
+    }
+  });
+
+  document.getElementById("closeMsgBtn").addEventListener("click", () => setMsgModalOpen(false));
+  document.getElementById("copyMsgBtn").addEventListener("click", copyDepartureMessage);
+
+  document.querySelectorAll(".msg-term-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const input = document.getElementById("msgTerminalInput");
+      input.value = btn.dataset.term;
+      updateMsgModalPreview();
+    });
+  });
+
+  document.getElementById("msgTerminalInput").addEventListener("input", updateMsgModalPreview);
+
+  document.getElementById("msgPaxInput").addEventListener("input", (e) => {
+    if (activeMsgFlight) {
+      const val = e.target.value;
+      if (val === "") delete state.paxCounts[activeMsgFlight.id];
+      else state.paxCounts[activeMsgFlight.id] = Number(val);
+      savePaxCounts(state.paxCounts);
+      // مزامنة الحقل في جدول الرحلات مباشرة
+      const tableInput = document.querySelector(`.pax-input[data-flight-id="${CSS.escape(activeMsgFlight.id)}"]`);
+      if (tableInput) {
+        tableInput.value = val;
+        applyPaxInputChange(tableInput);
+      }
+    }
+    updateMsgModalPreview();
+  });
+
+  document.getElementById("msgCrewInput").addEventListener("input", (e) => {
+    if (activeMsgFlight) {
+      const val = e.target.value;
+      if (val === "") delete state.crewCounts[activeMsgFlight.id];
+      else state.crewCounts[activeMsgFlight.id] = Number(val);
+      saveCrewCounts(state.crewCounts);
+    }
+    updateMsgModalPreview();
+  });
   setActiveSeg(state.filters.type);
   initTimeRangeSlider();
 
@@ -1154,7 +1245,12 @@ function initUI() {
     savePaxCounts(state.paxCounts);
     renderTable(getFilteredFlights());
   });
-
+document.getElementById("resetSentMsgBtn").addEventListener("click", () => {
+    if (!confirm("هل تريد إعادة تعيين جميع أيقونات الرسائل إلى الوضع الطبيعي؟")) return;
+    state.sentMsgs = {};
+    saveSentMsgs(state.sentMsgs);
+    renderTable(getFilteredFlights());
+  });
   document.getElementById("densityBtn").addEventListener("click", () => setDensityModalOpen(true));
   document.getElementById("closeDensityBtn").addEventListener("click", () => setDensityModalOpen(false));
   document.getElementById("densityChart").addEventListener("click", (e) => {
@@ -1282,7 +1378,7 @@ function getCellPlainValue(col, f) {
 }
 
 function buildTsv(filtered) {
-  const visible = getVisibleColumns();
+  const visible = getExportColumns();
   const rows = [visible.map((c) => c.label).join("\t")];
   filtered.forEach((f) => {
     rows.push(visible.map((c) => getCellPlainValue(c, f)).join("\t"));
@@ -1361,7 +1457,7 @@ const PRINT_CELL_STYLE = "border:1px solid #333;padding:6px 8px;text-align:right
 const PRINT_HEAD_STYLE = PRINT_CELL_STYLE + "background:#eee;font-weight:bold;";
 
 function buildPrintableHtmlTable(filtered) {
-  const visible = getVisibleColumns();
+  const visible = getExportColumns();
   const rows = filtered.map((f) => `
       <tr>${visible.map((c) => `<td style="${PRINT_CELL_STYLE}">${c.key === "pax" ? buildPaxBarCellHtml(f) : escapeHtml(getCellPlainValue(c, f))}</td>`).join("")}</tr>`).join("");
 
@@ -1667,7 +1763,148 @@ function setQuickPaxModalOpen(open) {
     backdrop.remove();
   }
 }
+/* ---------------------------- نافذة رسالة إشعار المغادرة ---------------------------- */
 
+let activeMsgFlight = null;
+
+function formatUmmAlQuraParts(date) {
+  const dayName = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", {
+    weekday: "long",
+  }).format(date);
+
+  const parts = new Intl.DateTimeFormat("en-US-u-ca-islamic-umalqura", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+
+  const year = (parts.find((p) => p.type === "year")?.value || "").replace(/\D/g, "");
+  const month = (parts.find((p) => p.type === "month")?.value || "").replace(/\D/g, "").padStart(2, "0");
+  const day = (parts.find((p) => p.type === "day")?.value || "").replace(/\D/g, "").padStart(2, "0");
+
+  return { dayName, hijriDate: `${year}/${month}/${day}` };
+}
+
+function fmtDepartureTimeAr(date) {
+  if (!date) return "—";
+  const suffix = date.getHours() >= 12 ? "م" : "ص";
+  return `${pad(date.getHours())}:${pad(date.getMinutes())} ${suffix}`;
+}
+function cleanAirlineNameForMsg(name) {
+  if (!name) return "—";
+  const cleaned = String(name)
+    .replace(/(?:ال)?خطوط\s+الجوية\s+العربية\s*/g, "")
+    .replace(/(?:ال)?خطوط\s+الجوية\s*/g, "")
+    .replace(/(?:ال)?خطوط\s*/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || name;
+}
+function buildDepartureMessage(flight, terminalVal, paxVal, crewVal) {
+  const now = new Date();
+  const { dayName, hijriDate } = formatUmmAlQuraParts(now);
+  const depTime = fmtDepartureTimeAr(flight.scheduled);
+  const cleanTerm = String(terminalVal ?? "").trim();
+  const termAr = cleanTerm ? toArabicDigits(cleanTerm) : "—";
+  const paxStr = paxVal !== "" && paxVal !== null && paxVal !== undefined ? String(paxVal).trim() : "";
+  const crewStr = crewVal !== "" && crewVal !== null && crewVal !== undefined ? String(crewVal).trim() : "";
+
+  return [
+    "إشعار مغادرة",
+    "",
+    `اليوم: ${dayName}`,
+    `التاريخ: ${hijriDate}`,
+    `وقت الاقلاع : ${depTime}`,
+    "———",
+    `الصالة: ${termAr}`,
+`الخطوط: ${cleanAirlineNameForMsg(flight.airline)}`,
+    `رقم الرحلة: ${flight.flightNo}`,
+    `الوجهة: ${flight.city}`,
+    `عدد الركاب: ${paxStr}`,
+    `الملاحين :  ${crewStr}`,
+    "لإطلاع سعادتكم والإحاطة.",
+  ].join("\n");
+}
+
+function updateMsgModalPreview() {
+  if (!activeMsgFlight) return;
+  const termVal = document.getElementById("msgTerminalInput").value;
+  const paxVal = document.getElementById("msgPaxInput").value;
+  const crewVal = document.getElementById("msgCrewInput").value;
+
+  // تمييز زر الصالة النشط (2 أو 5)
+  document.querySelectorAll(".msg-term-btn").forEach((btn) => {
+    btn.classList.toggle("active", termVal.trim() === btn.dataset.term);
+  });
+
+  document.getElementById("msgPreview").textContent =
+    buildDepartureMessage(activeMsgFlight, termVal, paxVal, crewVal);
+}
+
+function openMsgModal(flight) {
+  activeMsgFlight = flight;
+
+  const summary = document.getElementById("msgFlightSummary");
+  summary.textContent = `${flight.airline} · ${flight.flightNo} · ${flight.city} · ${fmtDepartureTimeAr(flight.scheduled)}`;
+
+  // استخراج رقم الصالة الافتراضي من بيانات الرحلة (مثلاً 2 أو 5)
+  const detectedTerm = (flight.terminal || "").replace(/\D/g, "");
+  document.getElementById("msgTerminalInput").value = (detectedTerm === "2" || detectedTerm === "5") ? detectedTerm : (detectedTerm || "2");
+
+  const savedPax = state.paxCounts[flight.id];
+  document.getElementById("msgPaxInput").value = (savedPax !== undefined && savedPax !== null) ? savedPax : "";
+
+  const savedCrew = state.crewCounts[flight.id];
+  document.getElementById("msgCrewInput").value = (savedCrew !== undefined && savedCrew !== null) ? savedCrew : "";
+
+  updateMsgModalPreview();
+  setMsgModalOpen(true);
+
+  setTimeout(() => document.getElementById("msgPaxInput").focus(), 50);
+}
+
+function setMsgModalOpen(open) {
+  const modal = document.getElementById("msgModal");
+  modal.hidden = !open;
+  let backdrop = document.querySelector(".msg-backdrop");
+  if (open) {
+    if (!backdrop) {
+      backdrop = document.createElement("div");
+      backdrop.className = "msg-backdrop";
+      backdrop.addEventListener("click", () => setMsgModalOpen(false));
+      document.body.appendChild(backdrop);
+    }
+  } else if (backdrop) {
+    backdrop.remove();
+  }
+}
+
+async function copyDepartureMessage() {
+  const text = document.getElementById("msgPreview").textContent;
+  const btn = document.getElementById("copyMsgBtn");
+  const original = btn.innerHTML;
+
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.innerHTML = "✅ تم نسخ الرسالة";
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+      btn.innerHTML = "✅ تم نسخ الرسالة";
+    } catch {
+      btn.innerHTML = "⚠️ تعذّر النسخ";
+    }
+    document.body.removeChild(ta);
+  }
+
+  setTimeout(() => { btn.innerHTML = original; }, 1800);
+}
 /* ---------------------------- Boot ---------------------------- */
 
 function boot() {

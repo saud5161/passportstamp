@@ -461,3 +461,74 @@ tbody td{
     position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:190;
   }
 }
+/* ===== أيقونة الرسالة ونافذة إشعار المغادرة ===== */
+.msg-icon-btn{
+  background:rgba(46,124,246,.12);
+  border:1px solid rgba(46,124,246,.35);
+  color:var(--text);
+  border-radius:8px;
+  padding:5px 10px;
+  font-size:15px;
+  cursor:pointer;
+  transition:.15s;
+  line-height:1;
+}
+.msg-icon-btn:hover{
+  background:var(--accent);
+  border-color:var(--accent);
+  transform:translateY(-1px);
+}
+
+.msg-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:240}
+.msg-modal{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:250;
+  background:var(--panel-2);border:1px solid var(--border);border-radius:14px;
+  box-shadow:var(--shadow);width:min(92vw,520px);max-height:88vh;overflow-y:auto;padding:22px;
+}
+.msg-flight-summary{
+  font-size:13px;color:var(--accent-2);font-weight:700;
+  background:rgba(0,194,168,.08);border:1px solid rgba(0,194,168,.25);
+  padding:8px 12px;border-radius:10px;margin:10px 0 16px;
+}
+.msg-form-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;
+}
+.msg-field{display:flex;flex-direction:column;gap:6px}
+.msg-field-full{grid-column:1 / -1}
+.msg-field label,.msg-preview-wrap label{
+  font-size:12px;color:var(--text-dim);font-weight:700;
+}
+.msg-field input{
+  background:var(--bg-soft);border:1px solid var(--border);color:var(--text);
+  padding:10px 12px;border-radius:10px;font-size:14px;font-family:inherit;outline:none;
+}
+.msg-field input:focus{
+  border-color:var(--accent);box-shadow:0 0 0 3px rgba(46,124,246,.2);
+}
+.msg-terminal-row{display:flex;gap:8px;align-items:center}
+.msg-terminal-row input{flex:1;min-width:0}
+.msg-term-btn{
+  background:var(--bg-soft);border:1px solid var(--border);color:var(--text-dim);
+  padding:10px 14px;border-radius:10px;font-size:13px;font-weight:800;
+  cursor:pointer;font-family:inherit;white-space:nowrap;transition:.15s;
+}
+.msg-term-btn.active{
+  background:var(--accent);border-color:var(--accent);color:#fff;
+}
+.msg-preview-wrap{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.msg-preview{
+  margin:0;background:var(--bg-soft);border:1px solid var(--border);border-radius:10px;
+  padding:14px;font-family:inherit;font-size:13.5px;line-height:1.85;
+  color:var(--text);white-space:pre-wrap;direction:rtl;text-align:right;
+}
+.msg-actions{display:flex;justify-content:flex-end}
+.msg-actions .btn{width:100%;justify-content:center}
+.msg-icon-btn.sent{
+  background:rgba(34,197,94,.16);
+  border-color:rgba(34,197,94,.55);
+  color:var(--ok);
+}
+.msg-icon-btn.sent:hover{
+  background:rgba(34,197,94,.28);
+  border-color:var(--ok);
+}
